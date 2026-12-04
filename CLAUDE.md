@@ -28,7 +28,7 @@ Phase 1 (text brain) already exists in this folder. Your job is to harden it and
 - Powerprofiles "performance" mode made no measurable difference.
 - User speaks **Swahili and English**, often mixed.
 - `python3-venv` is not installed; the `.venv` is made with `uv` (`~/.local/bin/uv`).
-- Ollama has no user unit on purpose: Jafar enables the system service himself. Do not create an Ollama systemd unit.
+- Ollama has no user unit on purpose: Jafar enables the system service directly. Do not create an Ollama systemd unit.
 
 ## Architecture (keep it)
 
