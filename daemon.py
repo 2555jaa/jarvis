@@ -21,7 +21,7 @@ from voice.audio import MicStream, beep, now_ms
 
 
 class Daemon:
-    def __init__(self, voice: bool = True):
+    def __init__(self, voice: bool = True, dashboard: bool = True):
         self.memory = Memory(config.DB_PATH)
         self.broker = ApprovalBroker(timeout=config.APPROVAL_TIMEOUT)
         self.toolbox = Toolbox(self.memory, confirm=self.broker.request)
@@ -30,6 +30,7 @@ class Daemon:
         self.listen_now = threading.Event()
         self.lock = threading.Lock()  # amri moja kwa wakati
         self.voice = voice
+        self.dashboard = dashboard
         self.last_timings: dict = {}
         if voice:
             from voice.stt import STT
@@ -89,6 +90,13 @@ class Daemon:
     # ---------- voice loop ----------
     def run(self) -> None:
         self.serve_socket()
+        if self.dashboard:
+            try:
+                import dashboard as dash
+
+                dash.start_in_thread(self)
+            except ImportError:
+                print("[jarvis] dashboard off: fastapi/uvicorn missing", flush=True)
         threading.Thread(target=self.router.warmup, daemon=True).start()
         if not self.voice:
             self.state = "idle"

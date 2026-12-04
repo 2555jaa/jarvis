@@ -1,0 +1,8 @@
+[Unit]
+Description=JARVIS scheduled workflow %i
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Documents/projects/Projects/jarvis
+# --scheduled: hakuna mtu wa kuidhinisha, kwa hiyo hatua hatari zinarukwa na kuripotiwa
+ExecStart=%h/Documents/projects/Projects/jarvis/.venv/bin/python main.py --workflow %i --scheduled

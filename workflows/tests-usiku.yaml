@@ -1,0 +1,14 @@
+# Mfano wa hatua hatari ndani ya ratiba: run_tests ni dangerous=True.
+# Ikiendeshwa na timer (hakuna mtu wa kuidhinisha) hatua hiyo inarukwa na kuripotiwa.
+name: tests-usiku
+description: git status na tests za project
+triggers: ["pima project"]
+params:
+  project:
+    from: text
+    default_fact: default project
+steps:
+  - tool: git_info
+    args: {project: "{project.name}", what: status}
+  - tool: run_tests
+    args: {project: "{project.name}"}

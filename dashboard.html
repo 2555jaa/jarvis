@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#16181d; --muted:#667085; --line:#e4e7ec;
+          --ok:#12805c; --warn:#b54708; --bad:#c01048; --accent:#2e5bff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#171a21; --fg:#e7e9ee; --muted:#98a2b3; --line:#2a2f3a;
+            --ok:#3ccb8f; --warn:#f5a524; --bad:#ff5c8a; --accent:#7c9bff; }
+  }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg) }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line) }
+  h1 { font-size:18px; margin:0; letter-spacing:.08em }
+  .pill { padding:2px 10px; border-radius:99px; font-size:12px; border:1px solid var(--line); color:var(--muted) }
+  .pill.listening { color:var(--ok); border-color:var(--ok) }
+  .pill.thinking, .pill.speaking { color:var(--accent); border-color:var(--accent) }
+  .pill.off { color:var(--bad); border-color:var(--bad) }
+  main { display:grid; gap:16px; padding:16px 20px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)) }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px }
+  .wide { grid-column:1 / -1 }
+  .meters { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px }
+  .meter b { display:block; font-size:22px; font-variant-numeric:tabular-nums }
+  .meter span { color:var(--muted); font-size:12px }
+  .bar { height:4px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden }
+  .bar i { display:block; height:100%; background:var(--accent) }
+  table { width:100%; border-collapse:collapse; font-size:13px }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:top }
+  th { color:var(--muted); font-weight:500 }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+  .tier { font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line) }
+  .tier.pattern { color:var(--ok); border-color:var(--ok) } .tier.local { color:var(--warn); border-color:var(--warn) }
+  .tier.claude { color:var(--accent); border-color:var(--accent) } .tier.error, .tier.none { color:var(--bad); border-color:var(--bad) }
+  .reply { color:var(--muted); max-width:520px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .approval { border:1px solid var(--warn); border-radius:8px; padding:10px; margin-bottom:8px }
+  .approval pre { white-space:pre-wrap; max-height:260px; overflow:auto; font-size:12px; background:var(--bg); padding:8px; border-radius:6px }
+  button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); cursor:pointer; background:var(--card); color:var(--fg) }
+  button.yes { border-color:var(--ok); color:var(--ok) } button.no { border-color:var(--bad); color:var(--bad) }
+  .empty { color:var(--muted) }
+  .tierbar { display:flex; height:10px; border-radius:6px; overflow:hidden; margin:8px 0 }
+  @media (max-width:560px) { .meters { grid-template-columns:repeat(2, 1fr) } main { padding:12px } }
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS</h1>
+  <span id="state" class="pill">…</span>
+  <span id="models" class="pill"></span>
+  <span id="conn" class="pill off">offline</span>
+</header>
+<main>
+  <section class="card wide">
+    <h2>Mfumo</h2>
+    <div class="meters" id="meters"></div>
+  </section>
+  <section class="card">
+    <h2>Ruhusa zinazosubiri</h2>
+    <div id="approvals"><p class="empty">Hakuna.</p></div>
+  </section>
+  <section class="card">
+    <h2>Ngazi (siku 7)</h2>
+    <div id="stats"><p class="empty">…</p></div>
+  </section>
+  <section class="card wide">
+    <h2>Amri 20 za mwisho</h2>
+    <table><thead><tr><th>Saa</th><th>Amri</th><th>Jibu</th><th>Ngazi</th><th class="num">ms</th></tr></thead>
+      <tbody id="history"></tbody></table>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tierColor = {pattern:"var(--ok)", local:"var(--warn)", claude:"var(--accent)", none:"var(--bad)", error:"var(--bad)"};
+
+function meter(label, value, sub, pct) {
+  return `<div class="meter"><span>${label}</span><b>${value}</b><span>${sub}</span>` +
+         (pct == null ? "" : `<div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div>`) + `</div>`;
+}
+
+function render(s) {
+  $("state").textContent = s.state; $("state").className = "pill " + s.state;
+  $("models").textContent = `local: ${s.local_model} · cloud: ${s.cloud ? "on" : "off"}`;
+  const y = s.system, b = y.battery;
+  $("meters").innerHTML =
+    meter("CPU", `${Math.round(y.cpu)}%`, "", y.cpu) +
+    meter("RAM", `${Math.round(y.ram_pct)}%`, `${y.ram_used_gb}/${y.ram_total_gb} GB`, y.ram_pct) +
+    meter("Disk", `${Math.round(y.disk_pct)}%`, `${y.disk_free_gb} GB free`, y.disk_pct) +
+    meter("Betri", b ? `${b.pct}%` : "—", b ? (b.plugged ? "inachaji" : "betri") : "", b ? b.pct : null);
+
+  $("approvals").innerHTML = s.approvals.length ? s.approvals.map(a => {
+    const shown = a.args.diff !== undefined ? a.args.diff : JSON.stringify(a.args, null, 2);
+    return `<div class="approval"><b>${esc(a.tool)}</b>
+      ${a.args.path ? `<span class="empty"> · ${esc(a.args.project || "")}/${esc(a.args.path)}</span>` : ""}
+      <pre>${esc(shown)}</pre>
+      <button class="yes" onclick="decide(${a.id}, true)">Ruhusu</button>
+      <button class="no" onclick="decide(${a.id}, false)">Kataa</button></div>`;
+  }).join("") : `<p class="empty">Hakuna.</p>`;
+
+  $("history").innerHTML = s.history.map(h => `<tr>
+      <td class="num">${new Date(h.ts * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})}</td>
+      <td>${esc(h.user)}</td><td class="reply" title="${esc(h.reply)}">${esc(h.reply)}</td>
+      <td><span class="tier ${esc(h.tier)}">${esc(h.tier)}</span></td><td class="num">${h.ms}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="empty">Bado hakuna amri.</td></tr>`;
+}
+
+async function decide(id, approve) {
+  const r = await fetch(`/api/approvals/${id}`, {method:"POST",
+    headers:{"content-type":"application/json", "x-jarvis-token":TOKEN}, body:JSON.stringify({approve})});
+  if (!r.ok) alert((await r.json()).detail || "Imeshindwa");
+}
+
+async function loadStats() {
+  const s = await (await fetch("/api/stats?days=7")).json();
+  const tiers = Object.entries(s.tiers);
+  const total = tiers.reduce((n, [, v]) => n + v.count, 0);
+  $("stats").innerHTML = !total ? `<p class="empty">Bado hakuna data.</p>` :
+    `<div class="tierbar">${tiers.map(([t, v]) => `<i title="${t}" style="width:${v.pct}%;background:${tierColor[t] || "var(--muted)"}"></i>`).join("")}</div>
+     <table>${tiers.map(([t, v]) => `<tr><td><span class="tier ${t}">${t}</span></td><td class="num">${v.count}</td>
+       <td class="num">${v.pct}%</td><td class="num">${v.avg_ms} ms</td></tr>`).join("")}</table>
+     <h2 style="margin-top:14px">Wagombea wa tier 1</h2>
+     ${s.candidates.length ? `<table>${s.candidates.map(c => `<tr><td>${esc(c.text)}</td><td class="num">×${c.count}</td></tr>`).join("")}</table>`
+       : `<p class="empty">Hakuna amri ya tier 2 iliyojirudia.</p>`}`;
+}
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { $("conn").textContent = "live"; $("conn").className = "pill listening"; };
+  ws.onmessage = e => render(JSON.parse(e.data));
+  ws.onclose = () => { $("conn").textContent = "offline"; $("conn").className = "pill off"; setTimeout(connect, 2000); };
+}
+connect(); loadStats(); setInterval(loadStats, 30000);
+</script>
+</body>
+</html>

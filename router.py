@@ -109,6 +109,12 @@ COMPLEX_RE = re.compile(
 class Router:
     def __init__(self, tools: Toolbox):
         self.tools = tools
+        try:
+            import workflows
+
+            self.workflows = workflows.load_all()
+        except ImportError:  # pyyaml haipo
+            self.workflows = {}
         self.claude = None
         if config.ANTHROPIC_API_KEY:
             from anthropic import Anthropic
@@ -135,6 +141,13 @@ class Router:
         reply = self.project_commands(text)
         if reply is not None:
             return reply
+
+        if self.workflows:
+            import workflows
+
+            hit = workflows.match(text, self.workflows)
+            if hit:
+                return workflows.run(hit[0], self.tools, hit[1], interactive=True)
 
         if re.search(OPEN, t):
             for app, pat in APP_PATTERNS.items():

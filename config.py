@@ -33,6 +33,7 @@ CONTEXT_EXCHANGES = int(os.getenv("JARVIS_CONTEXT_EXCHANGES", "4"))
 # ---------- Phase 2: sauti ----------
 WAKE_THRESHOLD = float(os.getenv("JARVIS_WAKE_THRESHOLD", "0.5"))
 STT_MODEL = os.getenv("JARVIS_STT_MODEL", "small")
+DASHBOARD_PORT = int(os.getenv("JARVIS_DASHBOARD_PORT", "8765"))
 APPROVAL_TIMEOUT = float(os.getenv("JARVIS_APPROVAL_TIMEOUT", "60"))
 
 DATA_DIR = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis")))

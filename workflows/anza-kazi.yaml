@@ -1,0 +1,15 @@
+# "anza kazi vuka-pay": VS Code + terminal kwenye project, kisha git status.
+name: anza-kazi
+description: Fungua VS Code na terminal kwenye project, onyesha git status
+triggers: ["anza kazi", "start work", "tuanze kazi"]
+params:
+  project:
+    from: text            # jina linalofuata trigger ("anza kazi vuka-pay")
+    default_fact: default project   # au fact iliyohifadhiwa: "kumbuka default project ni vuka-pay"
+steps:
+  - tool: open_app
+    args: {app: code, path: "{project.path}"}
+  - tool: open_app
+    args: {app: terminal, path: "{project.path}"}
+  - tool: git_info
+    args: {project: "{project.name}", what: status}

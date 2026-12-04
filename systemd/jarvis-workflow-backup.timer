@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily backup of ~/.jarvis/memory.db
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=10min
+Persistent=true
+Unit=jarvis-workflow@backup.service
+
+[Install]
+WantedBy=timers.target

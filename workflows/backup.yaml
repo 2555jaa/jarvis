@@ -1,0 +1,8 @@
+# Inaendeshwa kila siku na systemd timer (jarvis-workflow-backup.timer).
+name: backup
+description: Nakala ya ~/.jarvis/memory.db (inabaki 14 za mwisho)
+triggers: ["fanya backup", "backup memory"]
+schedule: daily
+steps:
+  - tool: backup_memory
+    args: {}

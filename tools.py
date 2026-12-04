@@ -12,6 +12,7 @@ import time
 
 import diagnostics
 import pc_tools
+import workflows
 from code_tools import CodeTools
 from memory import Memory
 
@@ -126,6 +127,9 @@ class Toolbox:
         }
         self.registry.update(pc_tools.registry())
         self.registry.update(self.code.registry())
+        self.registry["backup_memory"] = {
+            "fn": lambda: workflows.backup_memory(self.memory.path), "dangerous": False,
+            "description": "Back up JARVIS memory database (keeps the last 14).", "params": {}, "required": []}
         self.registry["diagnostics"] = {
             "fn": lambda: diagnostics.summary(diagnostics.run_checks()), "dangerous": False,
             "description": "Check disk space, RAM pressure, failed services and Ollama.", "params": {}, "required": []}
