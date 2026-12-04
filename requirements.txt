@@ -3,3 +3,14 @@ psutil>=5.9
 anthropic>=0.40
 python-dotenv>=1.0
 pytest>=8.0
+# Phase 2: sauti (mic/spika kupitia pw-record/pw-play za PipeWire)
+numpy
+openwakeword
+faster-whisper
+piper-tts
+# Phase 3: dashboard
+fastapi
+uvicorn
+websockets
+# Phase 5: workflows
+pyyaml
