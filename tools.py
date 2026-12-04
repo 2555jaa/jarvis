@@ -37,6 +37,7 @@ class Toolbox:
     def __init__(self, memory: Memory, confirm: Callable[[str, dict], bool]):
         self.memory = memory
         self.confirm = confirm
+        psutil.cpu_percent(interval=None)  # anzisha kipimo ili system_status isisubiri 0.5s
         self.registry = {
             "open_app": {
                 "fn": self.open_app,
@@ -107,7 +108,7 @@ class Toolbox:
         return f"Nimefungua {app}" + (f" kwenye {path}" if path else "") + "."
 
     def system_status(self) -> str:
-        cpu = psutil.cpu_percent(interval=0.5)
+        cpu = psutil.cpu_percent(interval=None)  # tangu wito uliopita; haizuii
         vm = psutil.virtual_memory()
         du = psutil.disk_usage("/")
         used_gb = (vm.total - vm.available) / 1e9
