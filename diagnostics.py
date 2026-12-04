@@ -67,11 +67,11 @@ def check_ollama() -> list[str]:
 
 def run_checks() -> list[str]:
     issues = []
-    for check in (check_disk, check_ram, check_failed_units, check_ollama):
+    for name in ("check_disk", "check_ram", "check_failed_units", "check_ollama"):
         try:
-            issues += check()
+            issues += globals()[name]()
         except Exception as e:
-            issues.append(f"{check.__name__} imeshindwa: {e}")
+            issues.append(f"{name} imeshindwa: {e}")
     return issues
 
 
