@@ -6,8 +6,10 @@ Phase 1 (text brain) already exists in this folder. Your job is to harden it and
 
 ## Hard rules (never break these)
 
-1. **Work only inside `~/jarvis`.** Do not read, modify or delete anything outside it, except:
-   `~/.jarvis/` (runtime data), `~/.config/systemd/user/` (Phase 2 service), and reading `~/projects` names for tests.
+1. **Work only inside `~/Documents/projects/Projects/jarvis`** (the real repo path; there is no `~/jarvis`).
+   Do not read, modify or delete anything outside it, except:
+   `~/.jarvis/` (runtime data), `~/.config/systemd/user/` (Phase 2 service), and reading folder *names*
+   in `~/Documents/projects/Projects` for tests and path resolution (there is no `~/projects`).
    Jafar's other projects (vuka-pay, school SaaS, etc.) are off-limits.
 2. **No `sudo` and no `apt install` without asking first.** List the exact packages and why, then wait.
    `pip install` inside `.venv` is fine.
@@ -25,6 +27,8 @@ Phase 1 (text brain) already exists in this folder. Your job is to harden it and
   Tool-calling accuracy on Swahili commands: correct.
 - Powerprofiles "performance" mode made no measurable difference.
 - User speaks **Swahili and English**, often mixed.
+- `python3-venv` is not installed; the `.venv` is made with `uv` (`~/.local/bin/uv`).
+- Ollama has no user unit on purpose: Jafar enables the system service himself. Do not create an Ollama systemd unit.
 
 ## Architecture (keep it)
 
@@ -112,7 +116,7 @@ Target pipeline: wake word → record until silence → STT → `Router.handle` 
 
 ## Phase 5 — Workflows
 
-1. Workflows as YAML in `~/jarvis/workflows/` (steps = tool calls). Example: `anza kazi` → open VS Code at project, open terminal there, show git status.
+1. Workflows as YAML in `~/Documents/projects/Projects/jarvis/workflows/` (steps = tool calls). Example: `anza kazi` → open VS Code at project, open terminal there, show git status.
 2. Scheduled workflows via `systemd --user` timers (e.g. daily backup of `~/.jarvis/memory.db`).
 3. Every step that is `dangerous=True` still requires approval, even inside a workflow or schedule. A scheduled run with no one to approve skips that step and reports it.
 4. Append-only audit log `~/.jarvis/audit.log`: timestamp, tool, args, approved/denied, result summary.
