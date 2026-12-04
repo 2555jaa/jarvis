@@ -17,7 +17,10 @@ def main() -> None:
     router = Router(Toolbox(memory, confirm))
     threading.Thread(target=router.warmup, daemon=True).start()
 
-    cloud = "ON" if router.claude else "OFF (weka ANTHROPIC_API_KEY)"
+    warning = config.env_file_warning()
+    if warning:
+        print(warning)
+    cloud = "ON" if router.claude else f"OFF (weka ANTHROPIC_API_KEY kwenye {config.ENV_FILE})"
     print(f"JARVIS Phase 1 | local: {config.LOCAL_MODEL} | cloud: {cloud}")
     print("Andika amri. 'toka' au Ctrl+C kuondoka.\n")
 

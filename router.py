@@ -120,7 +120,7 @@ class Router:
         if facts:
             system += "\n\nKnown facts about the user:\n" + "\n".join(f"- {k}: {v}" for k, v in facts)
 
-        messages = [{"role": "user", "content": text}]
+        messages = self._context_messages() + [{"role": "user", "content": text}]
         for _ in range(6):  # kikomo cha mizunguko ya tools
             resp = self.claude.messages.create(
                 model=config.CLOUD_MODEL,
@@ -143,6 +143,14 @@ class Router:
                 }
             )
         return "Nimefikia kikomo cha hatua. Jaribu kugawa ombi."
+
+    def _context_messages(self) -> list[dict]:
+        """Ngazi 3 pekee: mazungumzo CONTEXT_EXCHANGES ya mwisho kutoka history."""
+        msgs: list[dict] = []
+        for user, reply in self.tools.memory.recent_exchanges(config.CONTEXT_EXCHANGES):
+            msgs.append({"role": "user", "content": user})
+            msgs.append({"role": "assistant", "content": reply})
+        return msgs
 
     # ---------- uamuzi ----------
     def handle(self, text: str) -> tuple[str, str]:

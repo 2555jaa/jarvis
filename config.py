@@ -1,6 +1,13 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+# Siri (ANTHROPIC_API_KEY) zinakaa ~/.jarvis/.env (chmod 600), si kwenye repo.
+# Env iliyokwisha wekwa kwenye shell inashinda faili.
+ENV_FILE = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis"))) / ".env"
+load_dotenv(ENV_FILE, override=False)
+
 # Local model (Ollama). Badilisha kwa env: JARVIS_LOCAL_MODEL=qwen2.5:7b
 LOCAL_MODEL = os.getenv("JARVIS_LOCAL_MODEL", "qwen2.5:3b")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -16,6 +23,9 @@ PROJECT_ROOTS = os.getenv(
     "JARVIS_ROOTS", "~/Documents/projects/Projects:~:~/projects:~/Documents/projects:~/Documents"
 ).split(":")
 
+# Ngazi 3 inapewa mazungumzo haya mangapi ya mwisho kutoka history.
+CONTEXT_EXCHANGES = int(os.getenv("JARVIS_CONTEXT_EXCHANGES", "4"))
+
 DATA_DIR = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis")))
 DB_PATH = DATA_DIR / "memory.db"
 
@@ -26,3 +36,10 @@ SYSTEM_PROMPT = (
     "Use a tool whenever the request is an action on the PC. "
     "Never invent file paths or results."
 )
+
+
+def env_file_warning() -> str | None:
+    """Onyo ikiwa .env inasomeka na watu wengine (inatakiwa chmod 600)."""
+    if ENV_FILE.exists() and ENV_FILE.stat().st_mode & 0o077:
+        return f"⚠  {ENV_FILE} inasomeka na wengine. Endesha: chmod 600 {ENV_FILE}"
+    return None

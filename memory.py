@@ -54,3 +54,10 @@ class Memory:
             (time.time(), user, reply, tier, ms),
         )
         self.db.commit()
+
+    def recent_exchanges(self, n: int = 4) -> list[tuple[str, str]]:
+        """Mazungumzo n ya mwisho (user, reply), ya zamani kwanza. Makosa hayajumuishwi."""
+        rows = self.db.execute(
+            "SELECT user, reply FROM history WHERE tier != 'error' ORDER BY id DESC LIMIT ?", (n,)
+        ).fetchall()
+        return [(u, r) for u, r in reversed(rows) if u.strip() and r.strip()]
