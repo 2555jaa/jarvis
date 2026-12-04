@@ -46,6 +46,43 @@ SMALLTALK_STRIP = re.compile(r"^(hey |ok |sawa )?jarvis[ ,]*|[ ,]*jarvis$")
 REFERENCE_RE = re.compile(r"\b(hilo|hiyo|hicho|hizo|huo|that|it)\b", re.I)
 ENGLISH_REF = {"that", "it"}
 
+# ---------- Phase 3: udhibiti wa PC (tier 1) ----------
+UP = r"(ongeza|pandisha|panda|increase|raise|turn up)"
+DOWN = r"(punguza|shusha|teremsha|decrease|lower|turn down)"
+VOL = r"(sauti|volume|sound)"
+BRI = r"(mwanga|brightness|mwangaza)"
+PC_PATTERNS = [
+    # (regex juu ya maandishi yaliyosafishwa, tool, args au callable(match)->args)
+    (rf"{UP} {VOL}( juu)?|{VOL} up|{VOL} juu", "volume", {"action": "up"}),
+    (rf"{DOWN} {VOL}|{VOL} down|{VOL} chini", "volume", {"action": "down"}),
+    (rf"(zima|nyamazisha) {VOL}|mute|nyamaza", "volume", {"action": "mute"}),
+    (rf"(washa|rudisha) {VOL}|unmute", "volume", {"action": "unmute"}),
+    (rf"(weka )?{VOL} (ni |kwa |to |at )?(?P<n>\d{{1,3}})( ?%| asilimia)?", "volume",
+     lambda m: {"action": "set", "level": int(m["n"])}),
+    (rf"{VOL} (iko|ikoje|ni ngapi)|what('s| is) the {VOL}", "volume", {"action": "get"}),
+    (rf"{UP} {BRI}|{BRI} up|{BRI} juu", "brightness", {"action": "up"}),
+    (rf"{DOWN} {BRI}|{BRI} down|{BRI} chini", "brightness", {"action": "down"}),
+    (rf"(weka )?{BRI} (ni |kwa |to |at )?(?P<n>\d{{1,3}})( ?%| asilimia)?", "brightness",
+     lambda m: {"action": "set", "level": int(m["n"])}),
+    (r"(cheza|endelea|play|resume)( muziki| music| wimbo)?", "media", {"action": "play"}),
+    (r"(simamisha|sitisha|pause|stop)( muziki| music| wimbo)?", "media", {"action": "pause"}),
+    (r"(wimbo )?(unaofuata|ujao|next( song| track)?)|ruka wimbo|skip", "media", {"action": "next"}),
+    (r"(wimbo )?(uliopita|previous( song| track)?)|rudi nyuma", "media", {"action": "previous"}),
+    (r"(nini )?kinacheza|what('s| is) playing", "media", {"action": "status"}),
+    (r"(funga|lock) (skrini|screen|kompyuta|pc)|lock( the)? (screen|computer)", "lock_screen", {}),
+    (r"(soma|nisomee|read)( the)? clipboard|clipboard ina nini", "clipboard_read", {}),
+    (r"(mtandao|internet|intaneti|wifi|network)( uko| upo| iko| ukoje| ikoje| status)?( je)?|hali ya mtandao", "network_status", {}),
+    (r"(joto|temperature|temp)( la| ya| of the)?( pc| kompyuta| cpu| laptop)?( likoje| ikoje| liko| iko| je)?|pc ina joto", "hardware_status", {}),
+]
+PC_PATTERNS = [(re.compile(p), t, a) for p, t, a in PC_PATTERNS]
+# "funga firefox" -> close_app (hatari: inaomba ruhusa). Iko baada ya "funga skrini".
+CLOSE_RE = re.compile(r"(funga|close|kill|zima) (app (ya )?)?(?P<n>vs code|[\w.-]+)( app)?")
+# "zima kompyuta" ni kuzima PC, si kufunga app: haiendi close_app.
+NOT_APPS = {"kompyuta", "pc", "computer", "laptop", "skrini", "screen", "sauti", "volume", "mwanga", "brightness",
+            "wifi", "mtandao", "internet", "taa", "simu"}
+CLOSE_ALIASES = {"chrome": "chrome", "google-chrome": "chrome", "vs code": "code", "vscode": "code", "code": "code",
+                 "terminal": "ptyxis", "files": "nautilus", "firefox": "firefox", "spotify": "spotify"}
+
 # Maombi mazito yanaenda moja kwa moja kwa Claude (kama ipo)
 COMPLEX_RE = re.compile(
     r"\b(andika|eleza|explain|debug|kwa nini|why|review|kagua|fupisha|summari[sz]e|linganisha|compare|plan|mpango)\b",
@@ -95,6 +132,17 @@ class Router:
         m = SEARCH_RE.search(text)
         if m:
             return self.tools.execute("search_files", {"name": m.group(4)})
+
+        clean = " ".join(re.sub(r"[?!.,]+", " ", t).split())
+        clean = SMALLTALK_STRIP.sub("", clean).strip()
+        for pat, tool, args in PC_PATTERNS:
+            m = pat.fullmatch(clean)
+            if m:
+                return self.tools.execute(tool, args(m) if callable(args) else dict(args))
+        m = CLOSE_RE.fullmatch(clean)
+        if m and m["n"] not in NOT_APPS:
+            name = m["n"]
+            return self.tools.execute("close_app", {"name": CLOSE_ALIASES.get(name, name)})
 
         return None
 

@@ -120,7 +120,7 @@ def test_search_finds_real_file(env):
     "habari ya vukapay ikoje",    # si salamu tupu
     "saa ngapi sasa hivi",
     "nikumbushe kesho",           # si 'kumbuka' mwanzoni
-    "punguza sauti",              # Phase 3, bado si tier 1
+    "punguza bei ya bidhaa zangu",  # "punguza" bila sauti/mwanga
 ])
 def test_negatives_fall_through(env, text):
     reply, spawned, calls, _ = t1(env, text)

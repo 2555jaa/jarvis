@@ -7,6 +7,7 @@ from typing import Callable
 
 import psutil
 
+import pc_tools
 from memory import Memory
 
 # Kila app ina orodha ya amri; ya kwanza iliyopo kwenye PC ndiyo inatumika.
@@ -115,6 +116,7 @@ class Toolbox:
                 "required": ["command"],
             },
         }
+        self.registry.update(pc_tools.registry())
 
     # ---------- tools ----------
     def open_app(self, app: str, path: str | None = None) -> str:
@@ -206,6 +208,7 @@ class Toolbox:
         ]
 
     def anthropic_schema(self) -> list[dict]:
+        """Tier 3 (Claude, nje ya PC). Tools zenye local_only (mf. clipboard) haziendi huko."""
         return [
             {
                 "name": n,
@@ -213,4 +216,5 @@ class Toolbox:
                 "input_schema": {"type": "object", "properties": s["params"], "required": s["required"]},
             }
             for n, s in self.registry.items()
+            if not s.get("local_only")
         ]
