@@ -1,0 +1,18 @@
+[Unit]
+Description=JARVIS voice assistant (wake word + hotkey socket)
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/projects/Projects/jarvis
+ExecStart=%h/Documents/projects/Projects/jarvis/.venv/bin/python -u main.py --daemon
+Restart=on-failure
+RestartSec=3
+# Logs zinaenda journal: journalctl --user -u jarvis -f
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

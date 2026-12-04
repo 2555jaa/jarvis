@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -13,6 +14,11 @@ class Memory:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
                 updated REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS voice_timings(
+                id INTEGER PRIMARY KEY,
+                ts REAL NOT NULL,
+                data TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS history(
                 id INTEGER PRIMARY KEY,
@@ -61,3 +67,7 @@ class Memory:
             "SELECT user, reply FROM history WHERE tier != 'error' ORDER BY id DESC LIMIT ?", (n,)
         ).fetchall()
         return [(u, r) for u, r in reversed(rows) if u.strip() and r.strip()]
+
+    def log_timing(self, data: dict) -> None:
+        self.db.execute("INSERT INTO voice_timings(ts, data) VALUES(?, ?)", (time.time(), json.dumps(data)))
+        self.db.commit()

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Mwambie JARVIS daemon aanze kusikiliza (kwa GNOME custom shortcut).
+
+    jarvis-trigger            -> "listen"
+    jarvis-trigger status     -> hali ya daemon
+    jarvis-trigger text fungua vs code
+"""
+import os
+import socket
+import sys
+from pathlib import Path
+
+SOCK = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis"))) / "jarvis.sock"
+msg = " ".join(sys.argv[1:]) or "listen"
+try:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(120)
+        s.connect(str(SOCK))
+        s.sendall(msg.encode() + b"\n")
+        s.shutdown(socket.SHUT_WR)
+        out = b""
+        while chunk := s.recv(65536):
+            out += chunk
+    print(out.decode().strip())
+except (FileNotFoundError, ConnectionRefusedError):
+    print(f"JARVIS daemon haiko hai ({SOCK}). Angalia: systemctl --user status jarvis", file=sys.stderr)
+    sys.exit(1)

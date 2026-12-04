@@ -44,4 +44,17 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser(description="JARVIS")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--text", action="store_true", help="REPL ya maandishi")
+    mode.add_argument("--daemon", action="store_true", help="daemon ya sauti + socket (default)")
+    ap.add_argument("--no-voice", action="store_true", help="daemon bila mic (socket tu)")
+    a = ap.parse_args()
+    if a.text:
+        main()
+    else:
+        from daemon import Daemon
+
+        Daemon(voice=not a.no_voice).run()

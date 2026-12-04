@@ -30,8 +30,15 @@ PROJECT_ROOTS = os.getenv(
 # Ngazi 3 inapewa mazungumzo haya mangapi ya mwisho kutoka history.
 CONTEXT_EXCHANGES = int(os.getenv("JARVIS_CONTEXT_EXCHANGES", "4"))
 
+# ---------- Phase 2: sauti ----------
+WAKE_THRESHOLD = float(os.getenv("JARVIS_WAKE_THRESHOLD", "0.5"))
+STT_MODEL = os.getenv("JARVIS_STT_MODEL", "small")
+APPROVAL_TIMEOUT = float(os.getenv("JARVIS_APPROVAL_TIMEOUT", "60"))
+
 DATA_DIR = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis")))
 DB_PATH = DATA_DIR / "memory.db"
+MODELS_DIR = DATA_DIR / "models"  # wake word, whisper, piper: kamwe si kwenye git
+SOCKET_PATH = DATA_DIR / "jarvis.sock"
 
 # Prompt hii haibadiliki ili Ollama iweze ku-cache prefix (amri ya pili inakuwa haraka).
 SYSTEM_PROMPT = (
