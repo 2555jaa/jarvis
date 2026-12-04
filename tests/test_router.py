@@ -117,7 +117,7 @@ def test_search_finds_real_file(env):
     "eleza closures kwenye javascript",
     "explain how git rebase works",
     "andika email kwa mteja",
-    "habari yako",
+    "habari ya vukapay ikoje",    # si salamu tupu
     "saa ngapi sasa hivi",
     "nikumbushe kesho",           # si 'kumbuka' mwanzoni
     "punguza sauti",              # Phase 3, bado si tier 1

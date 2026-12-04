@@ -26,6 +26,26 @@ STATUS_RE = re.compile(
 )
 REMEMBER_RE = re.compile(r"^(kumbuka|remember)\s+(kwamba\s+|that\s+)?(.+)$", re.I)
 SEARCH_RE = re.compile(r"\b(tafuta|find)\s+(faili|file|folder)\s+(la\s+|ya\s+|named\s+|called\s+)?(\S+)", re.I)
+# Small-talk: lazima sentensi nzima iwe salamu/asante/"uko?" (jarvis na alama zinaondolewa kwanza),
+# ili "habari ya disk" au "hey jarvis fungua code" zisinaswe hapa.
+SMALLTALK = [
+    (re.compile(r"(shikamoo)"), "Marahaba! Nikusaidie nini?"),
+    (re.compile(r"(habari( yako| zako| gani| za (asubuhi|mchana|jioni|leo|siku))?|za (asubuhi|mchana|jioni)"
+                r"|hujambo|asubuhi njema|jioni njema)"), "Nzuri! Nikusaidie nini?"),
+    (re.compile(r"(mambo( vipi)?|vipi|sasa|niaje)"), "Poa! Nikusaidie nini?"),
+    (re.compile(r"(salama|salaam?)"), "Salama! Nikusaidie nini?"),
+    (re.compile(r"(hi|hello|hey|good (morning|afternoon|evening))"), "Hello! How can I help?"),
+    (re.compile(r"(asante|ahsante|shukrani?|nashukuru)( sana)?"), "Karibu!"),
+    (re.compile(r"(thanks|thank you|thx)( (so|very) much)?"), "You're welcome!"),
+    (re.compile(r"(uko|upo)( hapo)?|uko wapi"), "Niko hapa."),
+    (re.compile(r"(are )?you there"), "I'm here."),
+    (re.compile(r""), "Niko hapa."),  # "jarvis" peke yake
+]
+SMALLTALK_STRIP = re.compile(r"^(hey |ok |sawa )?jarvis[ ,]*|[ ,]*jarvis$")
+# Viwakilishi vinavyorejelea mazungumzo yaliyopita: tier 2 haina history, kwa hiyo vinaenda tier 3.
+REFERENCE_RE = re.compile(r"\b(hilo|hiyo|hicho|hizo|huo|that|it)\b", re.I)
+ENGLISH_REF = {"that", "it"}
+
 # Maombi mazito yanaenda moja kwa moja kwa Claude (kama ipo)
 COMPLEX_RE = re.compile(
     r"\b(andika|eleza|explain|debug|kwa nini|why|review|kagua|fupisha|summari[sz]e|linganisha|compare|plan|mpango)\b",
@@ -43,8 +63,21 @@ class Router:
             self.claude = Anthropic()
 
     # ---------- ngazi 1: patterns, bila LLM ----------
+    @staticmethod
+    def smalltalk(text: str) -> str | None:
+        t = re.sub(r"[?!.,]+", " ", text.lower())
+        t = SMALLTALK_STRIP.sub("", " ".join(t.split())).strip()
+        for pat, reply in SMALLTALK:
+            if pat.fullmatch(t):
+                return reply
+        return None
+
     def tier1(self, text: str) -> str | None:
         t = text.lower().strip()
+
+        reply = self.smalltalk(text)
+        if reply is not None:
+            return reply
 
         if re.search(OPEN, t):
             for app, pat in APP_PATTERNS.items():
@@ -167,6 +200,18 @@ class Router:
         reply = self.tier1(text)
         if reply is not None:
             return reply, "pattern"
+
+        ref = REFERENCE_RE.search(text)
+        if ref:
+            english = ref.group(1).lower() in ENGLISH_REF
+            if self.claude:
+                try:
+                    return self.tier3(text), "claude"
+                except Exception as e:
+                    print(f"  (Claude imeshindwa: {e})")
+            if english:
+                return "I can't tell what that refers to without Claude (offline). Please say the full command.", "none"
+            return "Siwezi kujua unarejelea nini bila Claude (tier 3 haipo). Tafadhali sema amri kamili.", "none"
 
         wants_cloud = bool(COMPLEX_RE.search(text)) or len(text.split()) > 25
         if wants_cloud and self.claude:
