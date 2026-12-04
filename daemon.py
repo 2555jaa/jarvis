@@ -7,6 +7,7 @@ Inasikiliza pia Unix socket ~/.jarvis/jarvis.sock:
 """
 import json
 import os
+import warnings
 import socketserver
 import threading
 import time
@@ -18,6 +19,9 @@ from memory import Memory
 from router import Router
 from tools import Toolbox
 from voice.audio import MicStream, beep, now_ms
+
+
+warnings.filterwarnings("ignore", message=".*CUDAExecutionProvider.*")
 
 
 class Daemon:

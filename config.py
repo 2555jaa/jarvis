@@ -32,7 +32,14 @@ CONTEXT_EXCHANGES = int(os.getenv("JARVIS_CONTEXT_EXCHANGES", "4"))
 
 # ---------- Phase 2: sauti ----------
 WAKE_THRESHOLD = float(os.getenv("JARVIS_WAKE_THRESHOLD", "0.5"))
-STT_MODEL = os.getenv("JARVIS_STT_MODEL", "small")
+STT_MODEL = os.getenv("JARVIS_STT_MODEL", "base")
+# Bench (bench/STT_RESULTS.md): base, lugha "sw" + prompt ilishinda kwa sw NA en (Kiingereza kinabaki sahihi).
+# Chaguzi: "sw", "en", "swen" (Whisper ichague kati ya sw/en, polepole x2), "" (auto: ilichagua Kiarabu).
+STT_LANGUAGE = os.getenv("JARVIS_STT_LANGUAGE", "sw")
+# Maneno ya amri yanasaidia Whisper kuandika Kiswahili (bench: WER 106% -> 37% kwa base)
+STT_PROMPT = os.getenv("JARVIS_STT_PROMPT", (
+    "fungua vs code, nifungulie terminal, ongeza sauti, punguza mwanga, hali ya pc, kumbuka, tafuta faili, "
+    "funga firefox, mtandao, anza kazi, jarvis, open, volume, brightness, project")) or None
 DASHBOARD_PORT = int(os.getenv("JARVIS_DASHBOARD_PORT", "8765"))
 APPROVAL_TIMEOUT = float(os.getenv("JARVIS_APPROVAL_TIMEOUT", "60"))
 

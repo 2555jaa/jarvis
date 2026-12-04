@@ -146,3 +146,15 @@ def test_media_no_player(monkeypatch):
 def test_diagnostics_pattern(router, text):
     r, calls = router
     assert r.tier1(text) == "ok" and calls == [("diagnostics", {})]
+
+
+@pytest.mark.parametrize("text,tool,args", [
+    ("turn up the volume", "volume", {"action": "up"}),
+    ("turn down the volume", "volume", {"action": "down"}),
+    ("brightness to forty", "brightness", {"action": "set", "level": 40}),
+    ("sauti hamsini", "volume", {"action": "set", "level": 50}),
+    ("brightness to 40.", "brightness", {"action": "set", "level": 40}),
+])
+def test_stt_style_phrases(router, text, tool, args):
+    r, calls = router
+    assert r.tier1(text) == "ok" and calls == [(tool, args)]

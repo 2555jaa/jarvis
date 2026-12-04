@@ -53,15 +53,15 @@ VOL = r"(sauti|volume|sound)"
 BRI = r"(mwanga|brightness|mwangaza)"
 PC_PATTERNS = [
     # (regex juu ya maandishi yaliyosafishwa, tool, args au callable(match)->args)
-    (rf"{UP} {VOL}( juu)?|{VOL} up|{VOL} juu", "volume", {"action": "up"}),
-    (rf"{DOWN} {VOL}|{VOL} down|{VOL} chini", "volume", {"action": "down"}),
+    (rf"{UP}( the| my)? {VOL}( juu)?|{VOL} up|{VOL} juu", "volume", {"action": "up"}),
+    (rf"{DOWN}( the| my)? {VOL}|{VOL} down|{VOL} chini", "volume", {"action": "down"}),
     (rf"(zima|nyamazisha) {VOL}|mute|nyamaza", "volume", {"action": "mute"}),
     (rf"(washa|rudisha) {VOL}|unmute", "volume", {"action": "unmute"}),
     (rf"(weka )?{VOL} (ni |kwa |to |at )?(?P<n>\d{{1,3}})( ?%| asilimia)?", "volume",
      lambda m: {"action": "set", "level": int(m["n"])}),
     (rf"{VOL} (iko|ikoje|ni ngapi)|what('s| is) the {VOL}", "volume", {"action": "get"}),
-    (rf"{UP} {BRI}|{BRI} up|{BRI} juu", "brightness", {"action": "up"}),
-    (rf"{DOWN} {BRI}|{BRI} down|{BRI} chini", "brightness", {"action": "down"}),
+    (rf"{UP}( the| my)? {BRI}|{BRI} up|{BRI} juu", "brightness", {"action": "up"}),
+    (rf"{DOWN}( the| my)? {BRI}|{BRI} down|{BRI} chini", "brightness", {"action": "down"}),
     (rf"(weka )?{BRI} (ni |kwa |to |at )?(?P<n>\d{{1,3}})( ?%| asilimia)?", "brightness",
      lambda m: {"action": "set", "level": int(m["n"])}),
     (r"(cheza|endelea|play|resume)( muziki| music| wimbo)?", "media", {"action": "play"}),
@@ -76,6 +76,13 @@ PC_PATTERNS = [
     (r"(joto|temperature|temp)( la| ya| of the)?( pc| kompyuta| cpu| laptop)?( likoje| ikoje| liko| iko| je)?|pc ina joto", "hardware_status", {}),
 ]
 PC_PATTERNS = [(re.compile(p), t, a) for p, t, a in PC_PATTERNS]
+# STT huandika namba kwa maneno ("forty", "hamsini"): zigeuze kabla ya patterns.
+NUMBER_WORDS = {
+    "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
+    "ninety": 90, "hundred": 100, "kumi": 10, "ishirini": 20, "thelathini": 30, "arobaini": 40, "hamsini": 50,
+    "sitini": 60, "sabini": 70, "themanini": 80, "tisini": 90, "mia": 100,
+}
+NUMBER_RE = re.compile(r"\b(" + "|".join(NUMBER_WORDS) + r")\b")
 # "funga firefox" -> close_app (hatari: inaomba ruhusa). Iko baada ya "funga skrini".
 CLOSE_RE = re.compile(r"(funga|close|kill|zima) (app (ya )?)?(?P<n>vs code|[\w.-]+)( app)?")
 # "zima kompyuta" ni kuzima PC, si kufunga app: haiendi close_app.
@@ -168,6 +175,7 @@ class Router:
 
         clean = " ".join(re.sub(r"[?!.,]+", " ", t).split())
         clean = SMALLTALK_STRIP.sub("", clean).strip()
+        clean = NUMBER_RE.sub(lambda m: str(NUMBER_WORDS[m.group(1)]), clean)
         for pat, tool, args in PC_PATTERNS:
             m = pat.fullmatch(clean)
             if m:
