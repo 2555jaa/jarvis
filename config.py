@@ -12,6 +12,10 @@ load_dotenv(ENV_FILE, override=False)
 LOCAL_MODEL = os.getenv("JARVIS_LOCAL_MODEL", "qwen2.5:3b")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 LOCAL_TIMEOUT = int(os.getenv("JARVIS_LOCAL_TIMEOUT", "60"))
+# Kikomo cha tokens za jibu. Bila hiki qwen2.5:3b ilijirudia tokens 2,784 (dakika 5) kwenye bench.
+LOCAL_MAX_TOKENS = int(os.getenv("JARVIS_LOCAL_MAX_TOKENS", "200"))
+# 0 = chaguo la tool lisibadilike kati ya mara mbili (default ya Ollama 0.8 ilitoa majibu tofauti).
+LOCAL_TEMPERATURE = float(os.getenv("JARVIS_LOCAL_TEMPERATURE", "0"))
 
 # Cloud model (Claude). Ikiwa ANTHROPIC_API_KEY haipo, ngazi ya 3 inazimwa.
 CLOUD_MODEL = os.getenv("JARVIS_CLOUD_MODEL", "claude-sonnet-5-5")

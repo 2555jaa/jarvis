@@ -88,13 +88,15 @@ class Router:
         return None
 
     # ---------- ngazi 2: local LLM ----------
-    def tier2(self, text: str) -> str:
+    def local_chat(self, text: str, model: str | None = None) -> dict:
+        """Ombi moja kwa Ollama (pia linatumiwa na bench/local_bench.py ili lipime kitu kile kile)."""
         r = requests.post(
             f"{config.OLLAMA_URL}/api/chat",
             json={
-                "model": config.LOCAL_MODEL,
+                "model": model or config.LOCAL_MODEL,
                 "stream": False,
                 "keep_alive": -1,  # model ibaki RAM, isipakiwe upya kila amri
+                "options": {"num_predict": config.LOCAL_MAX_TOKENS, "temperature": config.LOCAL_TEMPERATURE},
                 "messages": [
                     {"role": "system", "content": config.SYSTEM_PROMPT},
                     {"role": "user", "content": text},
@@ -104,7 +106,10 @@ class Router:
             timeout=config.LOCAL_TIMEOUT,
         )
         r.raise_for_status()
-        msg = r.json()["message"]
+        return r.json()
+
+    def tier2(self, text: str) -> str:
+        msg = self.local_chat(text)["message"]
         calls = msg.get("tool_calls") or []
         if calls:
             # Hatuiti LLM mara ya pili kufupisha matokeo: inaokoa sekunde kadhaa.
