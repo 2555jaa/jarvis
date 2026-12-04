@@ -10,6 +10,12 @@ LOCAL_TIMEOUT = int(os.getenv("JARVIS_LOCAL_TIMEOUT", "60"))
 CLOUD_MODEL = os.getenv("JARVIS_CLOUD_MODEL", "claude-sonnet-5-5")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
+# Folders ambamo "fungua folder ya X" / "fungua vs code X" hutafuta jina X (kwa mpangilio).
+# Kwenye PC hii projects ziko ~/Documents/projects/Projects (hakuna ~/projects).
+PROJECT_ROOTS = os.getenv(
+    "JARVIS_ROOTS", "~/Documents/projects/Projects:~:~/projects:~/Documents/projects:~/Documents"
+).split(":")
+
 DATA_DIR = Path(os.getenv("JARVIS_HOME", str(Path.home() / ".jarvis")))
 DB_PATH = DATA_DIR / "memory.db"
 

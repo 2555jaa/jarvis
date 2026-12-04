@@ -14,6 +14,12 @@ APP_PATTERNS = {
     "terminal": r"\b(terminal|ptyxis|console)\b",
     "files": r"\b(file manager|nautilus|files|folder|saraka)\b",
 }
+# Maneno haya si majina ya folder hata kama folder lenye jina hilo lipo.
+PATH_STOPWORDS = {
+    "fungua", "nifungulie", "open", "anzisha", "launch", "washa", "folder", "saraka", "kwenye", "katika",
+    "the", "code", "vscode", "editor", "terminal", "console", "ptyxis", "files", "file", "nautilus",
+    "browser", "firefox", "chrome", "kivinjari", "manager", "project", "projekti",
+}
 PATH_RE = re.compile(r"(~/[\w./-]*|~|/[\w./-]+|https?://\S+)")
 STATUS_RE = re.compile(
     r"\b(ram|cpu|disk|diski|battery|betri|system status|hali ya (pc|kompyuta|mfumo))\b", re.I
@@ -61,14 +67,24 @@ class Router:
 
     @staticmethod
     def _find_path(text: str) -> str | None:
-        """Path kamili (~/x, /x, URL), au jina la folder lililopo ndani ya ~ ("folder ya projects")."""
+        """Path kamili (~/x, /x, URL), au jina la folder lililopo ndani ya PROJECT_ROOTS ("folder ya projects")."""
         m = PATH_RE.search(text)
         if m:
             return m.group(1)
         home = Path.home()
-        for word in reversed(re.findall(r"[\w.-]+", text)):
-            if len(word) > 2 and (home / word).is_dir():
-                return f"~/{word}"
+        roots = [Path(r).expanduser() for r in config.PROJECT_ROOTS]
+        roots = [r for r in roots if r.is_dir()]
+        for word in reversed(re.findall(r"[\w.-]+", text.lower())):
+            if len(word) <= 2 or word in PATH_STOPWORDS:
+                continue
+            for root in roots:
+                hit = None
+                if root != home and root.name.lower() == word:
+                    hit = root
+                else:
+                    hit = next((c for c in root.iterdir() if c.is_dir() and c.name.lower() == word), None)
+                if hit:
+                    return "~/" + str(hit.relative_to(home)) if hit.is_relative_to(home) else str(hit)
         return None
 
     # ---------- ngazi 2: local LLM ----------
