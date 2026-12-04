@@ -20,8 +20,35 @@ TERMINALS = {"ptyxis", "gnome-terminal", "kgx"}
 SKIP_DIRS = {".git", "node_modules", ".cache", "venv", ".venv", "__pycache__", "snap"}
 
 
+def _default_browser() -> str | None:
+    """Browser chaguo-msingi la mtumiaji (xdg-settings), mfano google-chrome.desktop -> google-chrome."""
+    try:
+        out = subprocess.run(
+            ["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True, timeout=2
+        ).stdout.strip()
+    except Exception:
+        return None
+    exe = out.removesuffix(".desktop")
+    return exe if exe and shutil.which(exe) else None
+
+
 def _first_available(cands: list[str]) -> str | None:
     return next((c for c in cands if shutil.which(c)), None)
+
+
+def _resolve_app(app: str) -> str | None:
+    if app == "browser":
+        return _default_browser() or _first_available(APPS["browser"])
+    return _first_available(APPS.get(app, []))
+
+
+def _terminal_cmd(exe: str, target: str | None) -> list[str]:
+    """Ptyxis: -d inafanya kazi tu pamoja na --new-window/--tab/-x (imethibitishwa na `ptyxis --help`)."""
+    if exe == "ptyxis":
+        return ["ptyxis", "--new-window"] + (["-d", target] if target else [])
+    if exe in ("gnome-terminal", "kgx"):
+        return [exe] + ([f"--working-directory={target}"] if target else [])
+    return [exe]
 
 
 def _spawn(cmd: list[str]) -> None:
@@ -91,19 +118,19 @@ class Toolbox:
 
     # ---------- tools ----------
     def open_app(self, app: str, path: str | None = None) -> str:
-        exe = _first_available(APPS.get(app, []))
+        exe = _resolve_app(app)
         if not exe:
             return f"Sijapata '{app}' kwenye PC hii."
-        cmd = [exe]
+        target = None
         if path:
             is_url = path.startswith(("http://", "https://"))
             target = path if is_url else str(Path(path).expanduser())
             if not is_url and not Path(target).exists():
                 return f"Path haipo: {target}"
-            if exe in TERMINALS:
-                cmd.append(f"--working-directory={target}")
-            else:
-                cmd.append(target)
+        if exe in TERMINALS:
+            cmd = _terminal_cmd(exe, target)
+        else:
+            cmd = [exe] + ([target] if target else [])
         _spawn(cmd)
         return f"Nimefungua {app}" + (f" kwenye {path}" if path else "") + "."
 
