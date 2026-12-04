@@ -187,7 +187,11 @@ class Toolbox:
         except Exception as e:  # tool ikivunjika, JARVIS asife
             return f"Kosa kwenye {name}: {e}"
 
+    def safe_names(self) -> set[str]:
+        return {n for n, s in self.registry.items() if not s["dangerous"]}
+
     def ollama_schema(self) -> list[dict]:
+        """Tier 2 (local) haipewi tools hatari kabisa: model ndogo ilichagua run_command kwa salamu."""
         return [
             {
                 "type": "function",
@@ -198,6 +202,7 @@ class Toolbox:
                 },
             }
             for n, s in self.registry.items()
+            if not s["dangerous"]
         ]
 
     def anthropic_schema(self) -> list[dict]:

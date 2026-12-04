@@ -113,8 +113,13 @@ class Router:
         calls = msg.get("tool_calls") or []
         if calls:
             # Hatuiti LLM mara ya pili kufupisha matokeo: inaokoa sekunde kadhaa.
+            # Kinga ya pili: hata model ikibuni jina la tool hatari, tier 2 haiiendeshi.
+            safe = self.tools.safe_names()
             return "\n".join(
-                self.tools.execute(c["function"]["name"], c["function"].get("arguments")) for c in calls
+                self.tools.execute(c["function"]["name"], c["function"].get("arguments"))
+                if c["function"]["name"] in safe
+                else f"Tool '{c['function']['name']}' hairuhusiwi bila mtandao (tier 2)."
+                for c in calls
             )
         return msg.get("content", "").strip() or "Sijaelewa amri hiyo."
 
