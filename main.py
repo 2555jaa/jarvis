@@ -50,9 +50,14 @@ if __name__ == "__main__":
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--text", action="store_true", help="REPL ya maandishi")
     mode.add_argument("--daemon", action="store_true", help="daemon ya sauti + socket (default)")
+    mode.add_argument("--diagnostics", action="store_true", help="ukaguzi wa mfumo -> arifa (+ sauti)")
     ap.add_argument("--no-voice", action="store_true", help="daemon bila mic (socket tu)")
     a = ap.parse_args()
-    if a.text:
+    if a.diagnostics:
+        import diagnostics
+
+        print(diagnostics.report(speak=not a.no_voice))
+    elif a.text:
         main()
     else:
         from daemon import Daemon

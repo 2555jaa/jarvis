@@ -1,0 +1,14 @@
+[Unit]
+Description=JARVIS startup diagnostics (disk, RAM, failed units, Ollama)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+# Subiri desktop na Ollama zianze kabla ya kukagua
+ExecStartPre=/bin/sleep 45
+WorkingDirectory=%h/Documents/projects/Projects/jarvis
+ExecStart=%h/Documents/projects/Projects/jarvis/.venv/bin/python main.py --diagnostics
+
+[Install]
+WantedBy=graphical-session.target

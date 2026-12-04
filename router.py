@@ -72,6 +72,7 @@ PC_PATTERNS = [
     (r"(funga|lock) (skrini|screen|kompyuta|pc)|lock( the)? (screen|computer)", "lock_screen", {}),
     (r"(soma|nisomee|read)( the)? clipboard|clipboard ina nini", "clipboard_read", {}),
     (r"(mtandao|internet|intaneti|wifi|network)( uko| upo| iko| ukoje| ikoje| status)?( je)?|hali ya mtandao", "network_status", {}),
+    (r"(fanya )?(ukaguzi|diagnostics?)( wa| ya)?( mfumo| pc| system)?|kagua (mfumo|pc)|check (the )?system", "diagnostics", {}),
     (r"(joto|temperature|temp)( la| ya| of the)?( pc| kompyuta| cpu| laptop)?( likoje| ikoje| liko| iko| je)?|pc ina joto", "hardware_status", {}),
 ]
 PC_PATTERNS = [(re.compile(p), t, a) for p, t, a in PC_PATTERNS]
@@ -82,6 +83,21 @@ NOT_APPS = {"kompyuta", "pc", "computer", "laptop", "skrini", "screen", "sauti",
             "wifi", "mtandao", "internet", "taa", "simu"}
 CLOSE_ALIASES = {"chrome": "chrome", "google-chrome": "chrome", "vs code": "code", "vscode": "code", "code": "code",
                  "terminal": "ptyxis", "files": "nautilus", "firefox": "firefox", "spotify": "spotify"}
+
+# ---------- Phase 4: projects ----------
+P = r"(project|projekti|mradi)"
+REGISTER_RE = re.compile(rf"(sajili|register|ongeza) {P} (?P<name>[\w.-]+)( (?P<path>~?/\S+))?", re.I)
+OPEN_PROJECT_RE = re.compile(rf"(fungua|nifungulie|open) {P} (?P<name>[\w.-]+( [\w.-]+)?)", re.I)
+LIST_PROJECTS_RE = re.compile(rf"({P}s? zangu|list( my)? {P}s?|orodha ya {P}s?|{P}s? (zangu )?zipi)", re.I)
+GIT_RE = re.compile(r"(git status|git log|git diff|hali ya git|mabadiliko|commits?)( (ya|za|in|of|for))? (?P<name>[\w.-]+)", re.I)
+TODO_RE = re.compile(r"(todos?|fixmes?|orodha ya todo)( (za|ya|in|of|for))? (?P<name>[\w.-]+)", re.I)
+TESTS_RE = re.compile(r"(endesha|run|pima) tests?( (za|ya|of|for|in))? (?P<name>[\w.-]+)", re.I)
+CODE_WORDS = re.compile(
+    r"\b(code|bug|error|kosa|function|func|faili|file|class|test|refactor|module|import|api|endpoint|component|"
+    r"model|view|route|query|schema|migration)\b", re.I)
+FILE_TOKEN = re.compile(r"\b[\w/.-]+\.(py|js|ts|tsx|jsx|go|rs|php|java|dart|rb|json|ya?ml|md|html|css|sql|toml)\b", re.I)
+CODE_CONTEXT_FILE = 12_000   # herufi kwa faili moja
+CODE_CONTEXT_TOTAL = 40_000  # jumla ya context inayotumwa kwa Claude
 
 # Maombi mazito yanaenda moja kwa moja kwa Claude (kama ipo)
 COMPLEX_RE = re.compile(
@@ -116,6 +132,10 @@ class Router:
         if reply is not None:
             return reply
 
+        reply = self.project_commands(text)
+        if reply is not None:
+            return reply
+
         if re.search(OPEN, t):
             for app, pat in APP_PATTERNS.items():
                 if re.search(pat, t):
@@ -145,6 +165,65 @@ class Router:
             return self.tools.execute("close_app", {"name": CLOSE_ALIASES.get(name, name)})
 
         return None
+
+    def project_commands(self, text: str) -> str | None:
+        t = " ".join(re.sub(r"[?!,]+", " ", text.strip()).split())
+        ex = self.tools.execute
+        if m := REGISTER_RE.fullmatch(t):
+            return ex("register_project", {"name": m["name"], "path": m["path"]})
+        if LIST_PROJECTS_RE.fullmatch(t):
+            return ex("list_projects", {})
+        if m := OPEN_PROJECT_RE.fullmatch(t):
+            proj = self.tools.memory.get_project(m["name"])
+            if not proj:
+                return f"Project '{m['name']}' haijasajiliwa. Sema: sajili project {m['name']}"
+            return ex("open_app", {"app": "code", "path": proj["path"]})
+        for rx, tool, extra in ((GIT_RE, "git_info", None), (TODO_RE, "list_todos", None), (TESTS_RE, "run_tests", None)):
+            m = rx.fullmatch(t)
+            if m and self.tools.memory.get_project(m["name"]):
+                args = {"project": m["name"]}
+                if tool == "git_info":
+                    w = m.group(1).lower()
+                    args["what"] = "log" if "log" in w or "commit" in w else "diff" if "diff" in w else "status"
+                return ex(tool, args)
+        return None
+
+    def mentioned_project(self, text: str) -> dict | None:
+        from code_tools import norm
+
+        words = re.findall(r"[\w.-]+", text.lower())
+        grams = words + [a + b for a, b in zip(words, words[1:])]
+        normed = {norm(w) for w in grams}
+        return next((p for p in self.tools.memory.list_projects() if norm(p["name"]) in normed), None)
+
+    def coding_context(self, project: dict, text: str) -> tuple[str, list[str]]:
+        """Faili zilizotajwa kwenye swali + git status, ndani ya kikomo. Inarudisha (context, vilivyokatwa)."""
+        ct = self.tools.code
+        names = [m.group(0) for m in FILE_TOKEN.finditer(text)]
+        files = ct.find_files(project["name"], names) if names else []
+        parts = [f"Project: {project['name']} ({project['stack'] or 'stack haijulikani'}) at {project['path']}",
+                 ct.git_info(project["name"], "status")]
+        cut: list[str] = []
+        missing = [n for n in names if not any(str(f).lower().endswith(n.lower()) for f in files)]
+        if missing:
+            cut.append("sijapata: " + ", ".join(missing))
+        total = sum(len(p) for p in parts)
+        for f in files:
+            body = ct.read_file(project["name"], str(f), limit=CODE_CONTEXT_FILE)
+            if "[IMEKATWA" in body:
+                cut.append(f"{f} (herufi {CODE_CONTEXT_FILE} za kwanza tu)")
+            room = CODE_CONTEXT_TOTAL - total
+            if room <= 500:
+                cut.append(f"{f} (haikutumwa: kikomo cha {CODE_CONTEXT_TOTAL} kimefikiwa)")
+                continue
+            if len(body) > room:
+                body = body[:room]
+                cut.append(f"{f} (imekatwa kufikia kikomo cha jumla)")
+            parts.append(f"--- {f} ---\n{body}")
+            total += len(body)
+        if cut:
+            parts.append("NOTE: truncated/omitted: " + "; ".join(cut))
+        return "\n\n".join(parts), cut
 
     @staticmethod
     def _find_path(text: str) -> str | None:
@@ -205,9 +284,11 @@ class Router:
         return msg.get("content", "").strip() or "Sijaelewa amri hiyo."
 
     # ---------- ngazi 3: Claude ----------
-    def tier3(self, text: str) -> str:
+    def tier3(self, text: str, extra_context: str = "") -> str:
         facts = self.tools.memory.all_facts()
         system = config.SYSTEM_PROMPT
+        if extra_context:
+            system += "\n\nProject context (read-only, may be truncated):\n" + extra_context
         if facts:
             system += "\n\nKnown facts about the user:\n" + "\n".join(f"- {k}: {v}" for k, v in facts)
 
@@ -248,6 +329,20 @@ class Router:
         reply = self.tier1(text)
         if reply is not None:
             return reply, "pattern"
+
+        # Swali la code kuhusu project iliyosajiliwa -> Claude pamoja na faili husika.
+        project = self.mentioned_project(text)
+        if project and (CODE_WORDS.search(text) or FILE_TOKEN.search(text)):
+            if not self.claude:
+                return "Swali la code linahitaji Claude (tier 3), ambayo haipo sasa.", "none"
+            context, cut = self.coding_context(project, text)
+            try:
+                answer = self.tier3(text, extra_context=context)
+            except Exception as e:
+                return f"Claude imeshindwa: {e}", "error"
+            if cut:
+                answer += "\n\n(Context iliyokatwa: " + "; ".join(cut) + ")"
+            return answer, "claude"
 
         ref = REFERENCE_RE.search(text)
         if ref:

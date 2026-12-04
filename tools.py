@@ -7,7 +7,12 @@ from typing import Callable
 
 import psutil
 
+import json
+import time
+
+import diagnostics
 import pc_tools
+from code_tools import CodeTools
 from memory import Memory
 
 # Kila app ina orodha ya amri; ya kwanza iliyopo kwenye PC ndiyo inatumika.
@@ -62,9 +67,12 @@ def _spawn(cmd: list[str]) -> None:
 
 
 class Toolbox:
-    def __init__(self, memory: Memory, confirm: Callable[[str, dict], bool]):
+    def __init__(self, memory: Memory, confirm: Callable[[str, dict], bool], audit_path: Path | None = None):
         self.memory = memory
         self.confirm = confirm
+        # Kumbukumbu ya kila tool (append-only). Default: kando ya memory.db (~/.jarvis/audit.log).
+        self.audit_path = audit_path or memory.path.parent / "audit.log"
+        self.code = CodeTools(memory)
         psutil.cpu_percent(interval=None)  # anzisha kipimo ili system_status isisubiri 0.5s
         self.registry = {
             "open_app": {
@@ -117,6 +125,10 @@ class Toolbox:
             },
         }
         self.registry.update(pc_tools.registry())
+        self.registry.update(self.code.registry())
+        self.registry["diagnostics"] = {
+            "fn": lambda: diagnostics.summary(diagnostics.run_checks()), "dangerous": False,
+            "description": "Check disk space, RAM pressure, failed services and Ollama.", "params": {}, "required": []}
 
     # ---------- tools ----------
     def open_app(self, app: str, path: str | None = None) -> str:
@@ -182,12 +194,35 @@ class Toolbox:
         if not spec:
             return f"Tool '{name}' haipo."
         args = args or {}
-        if spec["dangerous"] and not self.confirm(name, args):
-            return "Umekataa. Sijafanya kitu."
+        decision = "auto"
+        if spec["dangerous"]:
+            try:
+                shown = spec["preview"](**args) if spec.get("preview") else args
+            except Exception as e:
+                self.audit(name, args, "error", f"preview: {e}")
+                return f"Kosa kwenye {name}: {e}"
+            decision = "approved" if self.confirm(name, shown) else "denied"
+            if decision == "denied":
+                self.audit(name, args, decision, "")
+                return "Umekataa. Sijafanya kitu."
         try:
-            return spec["fn"](**args)
+            result = spec["fn"](**args)
         except Exception as e:  # tool ikivunjika, JARVIS asife
-            return f"Kosa kwenye {name}: {e}"
+            result = f"Kosa kwenye {name}: {e}"
+        self.audit(name, args, decision, result)
+        return result
+
+    def audit(self, tool: str, args: dict, decision: str, result: str) -> None:
+        """Mstari mmoja wa JSON kwa kila tool. Hufunguliwa kwa 'a' tu: hakuna kinachofutwa wala kuandikwa upya."""
+        shown = {k: (v if not isinstance(v, str) or len(v) <= 300 else f"<{len(v)} herufi>") for k, v in args.items()}
+        line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool, "args": shown,
+                           "decision": decision, "result": str(result)[:200]}, ensure_ascii=False)
+        try:
+            fd = os.open(self.audit_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(fd, "a") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
 
     def safe_names(self) -> set[str]:
         return {n for n, s in self.registry.items() if not s["dangerous"]}

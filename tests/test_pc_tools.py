@@ -140,3 +140,9 @@ def test_media_no_player(monkeypatch):
     monkeypatch.setattr(pc_tools, "_run", lambda cmd, timeout=5, input=None:
                         subprocess.CompletedProcess(cmd, 1, "", "No players found"))
     assert pc_tools.media("next") == "Hakuna player inayocheza sasa hivi."
+
+
+@pytest.mark.parametrize("text", ["fanya ukaguzi wa mfumo", "diagnostics", "kagua pc"])
+def test_diagnostics_pattern(router, text):
+    r, calls = router
+    assert r.tier1(text) == "ok" and calls == [("diagnostics", {})]
