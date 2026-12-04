@@ -7,7 +7,7 @@ import requests
 import config
 from tools import Toolbox
 
-OPEN = r"\b(fungu\w*|nifungulie|open|anzisha|launch|washa)\b"  # fungua, nifungulie, fungueni...
+OPEN = r"\b(fungu\w*|fungo|nifungulie|open|anzisha|launch|washa)\b"  # fungua, nifungulie, fungueni...
 APP_PATTERNS = {
     "code": r"\b(vs ?code|vscode|code|editor)\b",
     "browser": r"\b(firefox|browser|kivinjari|chrome)\b",
