@@ -4,7 +4,32 @@
 checks which tool the model picked. Model loaded and prefix-cached first (keep_alive=-1), the other
 model unloaded. Same request as `Router.local_chat`.
 
-## Current settings: temperature 0, num_predict 200 (repeat run of 3b gave identical results)
+## v2 (current): no dangerous tools sent to tier 2, temperature 0, num_predict 200
+
+Cases 7 and 10 changed because they no longer reach tier 2 ("usisahau hilo" now goes to tier 3,
+"habari za asubuhi" is tier-1 small talk).
+
+| # | Command | Expected | qwen2.5:3b s / ok | qwen2.5:7b s / ok |
+|---|---|---|---|---|
+| 1 | nionyeshe matumizi ya kumbukumbu ya kompyuta | system_status | 1.9 / ✓ | 9.1 / ✗ (text) Ninavyotaka kufanya nini kwa kumbukumbu ya kompyut |
+| 2 | how much storage do I have left? | system_status | 1.7 / ✓ | 4.1 / ✓ |
+| 3 | nisaidie kupata picha ya passport yangu | search_files | 7.1 / ✗ open_app({"app": "terminal"}) | 13.5 / ✗ (text) Tafadhali chagua picha ya passport yako kwenye muh |
+| 4 | where is my resume pdf | search_files | 2.5 / ✓ | 7.2 / ✓ |
+| 5 | nataka kuandika code ya vukapay | open_app | 13.6 / ✗ (text) Kuna kuhusu code ya vukapay katika maelezo ya kuhu | 4.0 / ✗ (text) Sure, let's open the code editor. Which programmin |
+| 6 | start google so I can browse | open_app | 2.9 / ✓ | 6.1 / ✓ |
+| 7 | napenda kahawa bila sukari, kumbuka | remember | 2.1 / ✗ open_app({"app": "browser"}) | 6.3 / ✓ (remember key=kahawa; first judged ✗, judge fixed) |
+| 8 | what do you know about my coffee preferences? | recall | 2.2 / ✓ | 4.5 / ✓ |
+| 9 | show me my downloads folder | open_app | 2.7 / ✓ | 5.3 / ✓ |
+| 10 | unaweza kunisaidia na nini | (no tool) | 17.1 / ✓ | 23.6 / ✓ |
+
+| Model | Load+warm s | Median s | Mean s | Max s | Correct | Prompt tok/s | Gen tok/s |
+|---|---|---|---|---|---|---|---|
+| qwen2.5:3b | 1.1 | 2.6 | 5.4 | 17.1 | 7/10 | 856 | 12.3 |
+| qwen2.5:7b | 30.4 | 6.2 | 8.4 | 23.6 | 7/10 (after judge fix) | 377 | 5.8 |
+
+Long rows are generation, not loading: #10 is a 200-token text answer at ~12 tok/s.
+
+## v1: temperature 0, num_predict 200 (repeat run of 3b gave identical results)
 
 | # | Command | Expected | qwen2.5:3b s / ok | qwen2.5:7b s / ok |
 |---|---|---|---|---|
@@ -50,3 +75,6 @@ model unloaded. Same request as `Router.local_chat`.
 - At temperature 0.8 results changed between runs; temperature 0 is reproducible.
 - 3b's wrong calls on #7 and #10 are `run_command` (dangerous=True), so they stop at the approval prompt
   (default no). Nothing runs without a yes.
+- The 12.5 s on v1 #7 (3b) was generation: 131 tokens at 11 tok/s for a made-up `run_command`
+  (brew install ...). Prompt took ~0.6 s; the model was already loaded. A real cold load, measured
+  separately, is 22 s (load 3.8 s + 455-token prompt 8.6 s + generation 9.8 s).

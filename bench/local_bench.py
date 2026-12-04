@@ -19,7 +19,7 @@ import requests  # noqa: E402
 
 import config  # noqa: E402
 from memory import Memory  # noqa: E402
-from router import Router  # noqa: E402
+from router import REFERENCE_RE, Router  # noqa: E402
 from tools import Toolbox  # noqa: E402
 
 # (amri, tool inayotarajiwa au None kwa mazungumzo, {hoja: kipande kinachotakiwa})
@@ -30,10 +30,10 @@ CASES = [
     ("where is my resume pdf", "search_files", {"name": "resume"}),
     ("nataka kuandika code ya vukapay", "open_app", {"app": "code"}),
     ("start google so I can browse", "open_app", {"app": "browser"}),
-    ("napenda kahawa bila sukari, usisahau hilo", "remember", {"value": "kahawa"}),
+    ("napenda kahawa bila sukari, kumbuka", "remember", {"*": "kahawa"}),  # "*" = hoja yoyote
     ("what do you know about my coffee preferences?", "recall", {"query": "coffee"}),
     ("show me my downloads folder", "open_app", {"app": "files", "path": "Downloads"}),
-    ("habari za asubuhi jarvis", None, {}),
+    ("unaweza kunisaidia na nini", None, {}),
 ]
 
 
@@ -54,7 +54,11 @@ def judge(resp: dict, want_tool, want_args: dict) -> tuple[bool, str]:
     shown = f"{name}({json.dumps(args, ensure_ascii=False)[:60]})"
     if name != want_tool:
         return False, shown
-    ok = all(frag.lower() in str(args.get(k, "")).lower() for k, frag in want_args.items())
+    def has(k, frag):
+        hay = json.dumps(args, ensure_ascii=False) if k == "*" else str(args.get(k, ""))
+        return frag.lower() in hay.lower()
+
+    ok = all(has(k, frag) for k, frag in want_args.items())
     return ok, shown
 
 
@@ -67,6 +71,7 @@ def main(models: list[str]) -> None:
     router = Router(tb)
     for text, *_ in CASES:
         assert router.tier1(text) is None, f"{text!r} inanaswa na tier 1; si kipimo cha tier 2"
+        assert not REFERENCE_RE.search(text), f"{text!r} inaenda tier 3 (hilo/that); si kipimo cha tier 2"
 
     results = {}
     for model in models:
