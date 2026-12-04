@@ -1,0 +1,160 @@
+"""Router wa ngazi 3: pattern (haraka) → local LLM → Claude."""
+import re
+from pathlib import Path
+
+import requests
+
+import config
+from tools import Toolbox
+
+OPEN = r"\b(fungu\w*|nifungulie|open|anzisha|launch|washa)\b"  # fungua, nifungulie, fungueni...
+APP_PATTERNS = {
+    "code": r"\b(vs ?code|vscode|code|editor)\b",
+    "browser": r"\b(firefox|browser|kivinjari|chrome)\b",
+    "terminal": r"\b(terminal|ptyxis|console)\b",
+    "files": r"\b(file manager|nautilus|files|folder|saraka)\b",
+}
+PATH_RE = re.compile(r"(~/[\w./-]*|~|/[\w./-]+|https?://\S+)")
+STATUS_RE = re.compile(
+    r"\b(ram|cpu|disk|diski|battery|betri|system status|hali ya (pc|kompyuta|mfumo))\b", re.I
+)
+REMEMBER_RE = re.compile(r"^(kumbuka|remember)\s+(kwamba\s+|that\s+)?(.+)$", re.I)
+SEARCH_RE = re.compile(r"\b(tafuta|find)\s+(faili|file|folder)\s+(la\s+|ya\s+|named\s+|called\s+)?(\S+)", re.I)
+# Maombi mazito yanaenda moja kwa moja kwa Claude (kama ipo)
+COMPLEX_RE = re.compile(
+    r"\b(andika|eleza|explain|debug|kwa nini|why|review|kagua|fupisha|summari[sz]e|linganisha|compare|plan|mpango)\b",
+    re.I,
+)
+
+
+class Router:
+    def __init__(self, tools: Toolbox):
+        self.tools = tools
+        self.claude = None
+        if config.ANTHROPIC_API_KEY:
+            from anthropic import Anthropic
+
+            self.claude = Anthropic()
+
+    # ---------- ngazi 1: patterns, bila LLM ----------
+    def tier1(self, text: str) -> str | None:
+        t = text.lower().strip()
+
+        if re.search(OPEN, t):
+            for app, pat in APP_PATTERNS.items():
+                if re.search(pat, t):
+                    return self.tools.execute("open_app", {"app": app, "path": self._find_path(text)})
+
+        if STATUS_RE.search(t):
+            return self.tools.execute("system_status", {})
+
+        m = REMEMBER_RE.match(text.strip())
+        if m:
+            fact = m.group(3).strip()
+            return self.tools.execute("remember", {"key": fact[:60], "value": fact})
+
+        m = SEARCH_RE.search(text)
+        if m:
+            return self.tools.execute("search_files", {"name": m.group(4)})
+
+        return None
+
+    @staticmethod
+    def _find_path(text: str) -> str | None:
+        """Path kamili (~/x, /x, URL), au jina la folder lililopo ndani ya ~ ("folder ya projects")."""
+        m = PATH_RE.search(text)
+        if m:
+            return m.group(1)
+        home = Path.home()
+        for word in reversed(re.findall(r"[\w.-]+", text)):
+            if len(word) > 2 and (home / word).is_dir():
+                return f"~/{word}"
+        return None
+
+    # ---------- ngazi 2: local LLM ----------
+    def tier2(self, text: str) -> str:
+        r = requests.post(
+            f"{config.OLLAMA_URL}/api/chat",
+            json={
+                "model": config.LOCAL_MODEL,
+                "stream": False,
+                "keep_alive": -1,  # model ibaki RAM, isipakiwe upya kila amri
+                "messages": [
+                    {"role": "system", "content": config.SYSTEM_PROMPT},
+                    {"role": "user", "content": text},
+                ],
+                "tools": self.tools.ollama_schema(),
+            },
+            timeout=config.LOCAL_TIMEOUT,
+        )
+        r.raise_for_status()
+        msg = r.json()["message"]
+        calls = msg.get("tool_calls") or []
+        if calls:
+            # Hatuiti LLM mara ya pili kufupisha matokeo: inaokoa sekunde kadhaa.
+            return "\n".join(
+                self.tools.execute(c["function"]["name"], c["function"].get("arguments")) for c in calls
+            )
+        return msg.get("content", "").strip() or "Sijaelewa amri hiyo."
+
+    # ---------- ngazi 3: Claude ----------
+    def tier3(self, text: str) -> str:
+        facts = self.tools.memory.all_facts()
+        system = config.SYSTEM_PROMPT
+        if facts:
+            system += "\n\nKnown facts about the user:\n" + "\n".join(f"- {k}: {v}" for k, v in facts)
+
+        messages = [{"role": "user", "content": text}]
+        for _ in range(6):  # kikomo cha mizunguko ya tools
+            resp = self.claude.messages.create(
+                model=config.CLOUD_MODEL,
+                max_tokens=1500,
+                system=system,
+                tools=self.tools.anthropic_schema(),
+                messages=messages,
+            )
+            if resp.stop_reason != "tool_use":
+                return "".join(b.text for b in resp.content if b.type == "text").strip()
+            messages.append({"role": "assistant", "content": resp.content})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "tool_result", "tool_use_id": b.id, "content": self.tools.execute(b.name, b.input)}
+                        for b in resp.content
+                        if b.type == "tool_use"
+                    ],
+                }
+            )
+        return "Nimefikia kikomo cha hatua. Jaribu kugawa ombi."
+
+    # ---------- uamuzi ----------
+    def handle(self, text: str) -> tuple[str, str]:
+        reply = self.tier1(text)
+        if reply is not None:
+            return reply, "pattern"
+
+        wants_cloud = bool(COMPLEX_RE.search(text)) or len(text.split()) > 25
+        if wants_cloud and self.claude:
+            try:
+                return self.tier3(text), "claude"
+            except Exception as e:
+                print(f"  (Claude imeshindwa: {e}; najaribu local)")
+
+        try:
+            return self.tier2(text), "local"
+        except Exception as e:
+            if self.claude:
+                return self.tier3(text), "claude"
+            return f"Local model imeshindwa: {e}", "error"
+
+    def warmup(self) -> None:
+        """Pakia model RAM mapema ili amri ya kwanza isichelewe."""
+        try:
+            requests.post(
+                f"{config.OLLAMA_URL}/api/generate",
+                json={"model": config.LOCAL_MODEL, "prompt": "", "keep_alive": -1},
+                timeout=120,
+            )
+        except Exception:
+            pass

@@ -1,0 +1,15 @@
+.env
+*.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+*.db-journal
+*.onnx
+*.onnx.json
+*.bin
+*.gguf
+models/
+.pytest_cache/
+bench/results/
